@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>現金計算</title>
+<meta name="claude:search" content="紙幣と硬貨の枚数を入力すると、金種ごとの金額と合計金額が自動で計算される現金集計ツール。スマホ向けで、プラスマイナスのボタンで枚数を数えられる。レジ締めやお金の数え間違い防止に使える電卓のようなページ。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --ink:#18212b; --sub:#5d6b7a; --line:#dde3e9;
+  --btn:#e9eef3; --btn-ink:#18212b; --accent:#0e5a63; --accent-ink:#ffffff; --danger:#b3261e;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10161c; --card:#1a232c; --ink:#eef2f6; --sub:#9aa8b6; --line:#2b3745;
+    --btn:#2a3745; --btn-ink:#eef2f6; --accent:#5cc4cf; --accent-ink:#06242a; --danger:#ff8a80;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10161c; --card:#1a232c; --ink:#eef2f6; --sub:#9aa8b6; --line:#2b3745;
+  --btn:#2a3745; --btn-ink:#eef2f6; --accent:#5cc4cf; --accent-ink:#06242a; --danger:#ff8a80;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Hiragino Sans","BIZ UDPGothic","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+  font-size:16px; line-height:1.5; -webkit-text-size-adjust:100%;
+  padding-bottom:150px;
+}
+main{max-width:520px; margin:0 auto; padding:16px 14px 0}
+h1{font-size:22px; margin:4px 2px 2px; letter-spacing:.04em}
+.lead{margin:0 2px 14px; color:var(--sub); font-size:14px}
+h2{font-size:14px; color:var(--sub); font-weight:700; margin:20px 2px 8px}
+.row{
+  background:var(--card); border:1px solid var(--line); border-left:8px solid var(--tone);
+  border-radius:12px; padding:10px 12px 12px; margin-bottom:10px;
+}
+.head{display:flex; align-items:baseline; gap:8px; margin-bottom:8px}
+.name{font-size:18px; font-weight:700}
+.clr{
+  border:0; background:none; color:var(--sub); font:inherit; font-size:13px;
+  padding:6px 8px; margin:-6px 0 -6px -2px; text-decoration:underline; min-height:32px;
+}
+.amt{margin-left:auto; font-size:24px; font-weight:800; font-variant-numeric:tabular-nums}
+.amt.zero{color:var(--sub); font-weight:500}
+.ctl{display:grid; grid-template-columns:1fr 1fr 1.35fr 1fr 1fr; gap:6px}
+.ctl button{
+  min-height:52px; border:0; border-radius:10px; background:var(--btn); color:var(--btn-ink);
+  font:inherit; font-size:17px; font-weight:700; touch-action:manipulation;
+}
+.ctl button.plus{background:var(--accent); color:var(--accent-ink)}
+.ctl button:active{transform:scale(.96); filter:brightness(.92)}
+.ctl input{
+  min-height:52px; width:100%; min-width:0; text-align:center; font:inherit; font-size:22px; font-weight:700;
+  border:2px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink);
+  font-variant-numeric:tabular-nums; padding:0 2px;
+}
+.ctl input:focus,.ctl button:focus-visible,.clr:focus-visible,.all:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+.all{
+  display:block; width:100%; margin-top:22px; min-height:50px; border-radius:10px;
+  border:2px solid var(--line); background:none; color:var(--sub); font:inherit; font-size:16px; font-weight:700;
+}
+.all.ask{border-color:var(--danger); color:var(--danger)}
+.sum{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; font-variant-numeric:tabular-nums}
+.sum th,.sum td{padding:10px 12px; border-bottom:1px solid var(--line); font-size:16px}
+.sum th{font-size:13px; color:var(--sub); text-align:left; font-weight:700}
+.sum td:nth-child(2),.sum th:nth-child(2){text-align:right}
+.sum td:nth-child(3),.sum th:nth-child(3){text-align:right; font-weight:700}
+.sum tr.z td{color:var(--sub)}
+.sum tr.z td:nth-child(3){font-weight:400}
+.bar{
+  position:fixed; left:0; right:0; bottom:0; z-index:5;
+  background:var(--card); border-top:2px solid var(--accent);
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));
+}
+.bar-in{max-width:520px; margin:0 auto}
+.bar-top{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.bar-label{font-size:15px; font-weight:700; color:var(--sub)}
+.total{font-size:36px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.15}
+.parts{display:flex; gap:16px; font-size:13px; color:var(--sub); font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: reduce){ .ctl button:active{transform:none} }
+</style>
+</head>
+<body>
+<main>
+  <h1>現金計算</h1>
+  <p class="lead">枚数を入力すると、金額と合計が自動で計算されます。</p>
+  <div id="bills"></div>
+  <h2 id="coinh">硬貨</h2>
+  <div id="coins"></div>
+  <h2>金種ごとの小計</h2>
+  <table class="sum"><thead><tr><th>金種</th><th>枚数</th><th>小計</th></tr></thead><tbody id="sumbody"></tbody></table>
+  <button class="all" id="all" type="button">すべてクリア</button>
+</main>
+
+<div class="bar">
+  <div class="bar-in">
+    <div class="bar-top"><span class="bar-label">合計金額</span><span class="total" id="total">0円</span></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var D=[
+    {v:10000,n:"1万円札",t:"b",c:"#8a6a2f"},
+    {v:5000,n:"5千円札",t:"b",c:"#7b5ea7"},
+    {v:2000,n:"2千円札",t:"b",c:"#3f8f5a"},
+    {v:1000,n:"千円札",t:"b",c:"#3b6fb6"},
+    {v:500,n:"500円玉",t:"c",c:"#b8a24a"},
+    {v:100,n:"100円玉",t:"c",c:"#98a2ad"},
+    {v:50,n:"50円玉",t:"c",c:"#b4bcc4"},
+    {v:10,n:"10円玉",t:"c",c:"#b5693a"},
+    {v:5,n:"5円玉",t:"c",c:"#c9a43a"},
+    {v:1,n:"1円玉",t:"c",c:"#d5dadf"}
+  ];
+  var MAX=99999, KEY="cash-counter-v1";
+  var counts={}, els={};
+  D.forEach(function(d){counts[d.v]=0});
+  try{
+    var s=localStorage.getItem(KEY);
+    if(s){var o=JSON.parse(s); D.forEach(function(d){var n=parseInt(o[d.v],10); if(n>0)counts[d.v]=Math.min(n,MAX)})}
+  }catch(e){}
+  function yen(n){return n.toLocaleString("ja-JP")+"円"}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(counts))}catch(e){}}
+  function set(v,n){
+    n=Math.max(0,Math.min(MAX,n|0));
+    counts[v]=n; render(); save();
+  }
+  function render(){
+    var tb=0,tc=0;
+    D.forEach(function(d){
+      var e=els[d.v], sub=counts[d.v]*d.v;
+      if(document.activeElement!==e.inp) e.inp.value=counts[d.v]===0?"":String(counts[d.v]);
+      e.amt.textContent=yen(sub);
+      e.amt.className="amt"+(sub===0?" zero":"");
+    });
+    tally();
+  }
+  function mk(label,cls,fn){
+    var b=document.createElement("button"); b.type="button"; b.textContent=label;
+    if(cls)b.className=cls; b.addEventListener("click",fn); return b;
+  }
+  D.forEach(function(d){
+    var row=document.createElement("section"); row.className="row"; row.style.setProperty("--tone",d.c);
+    var head=document.createElement("div"); head.className="head";
+    var nm=document.createElement("span"); nm.className="name"; nm.textContent=d.n;
+    var clr=mk("クリア","clr",function(){set(d.v,0)});
+    var amt=document.createElement("span"); amt.className="amt zero"; amt.textContent="0円";
+    head.appendChild(nm); head.appendChild(clr); head.appendChild(amt);
+    var ctl=document.createElement("div"); ctl.className="ctl";
+    var inp=document.createElement("input");
+    inp.type="text"; inp.inputMode="numeric"; inp.pattern="[0-9]*"; inp.placeholder="0";
+    inp.setAttribute("aria-label",d.n+"の枚数"); inp.autocomplete="off";
+    inp.addEventListener("input",function(){
+      var n=parseInt(inp.value.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)}).replace(/\D/g,""),10)||0;
+      counts[d.v]=Math.min(n,MAX); save();
+      var sub=counts[d.v]*d.v; amt.textContent=yen(sub); amt.className="amt"+(sub===0?" zero":"");
+      tally();
+    });
+    inp.addEventListener("focus",function(){setTimeout(function(){inp.select()},0)});
+    inp.addEventListener("blur",render);
+    ctl.appendChild(mk("−10","",function(){set(d.v,counts[d.v]-10)}));
+    ctl.appendChild(mk("−1","",function(){set(d.v,counts[d.v]-1)}));
+    ctl.appendChild(inp);
+    ctl.appendChild(mk("+1","plus",function(){set(d.v,counts[d.v]+1)}));
+    ctl.appendChild(mk("+10","plus",function(){set(d.v,counts[d.v]+10)}));
+    row.appendChild(head); row.appendChild(ctl);
+    document.getElementById(d.t==="b"?"bills":"coins").appendChild(row);
+    els[d.v]={inp:inp,amt:amt};
+  });
+  function tally(){
+    var t=0,h="";
+    D.forEach(function(d){
+      var n=counts[d.v], s=n*d.v; t+=s;
+      h+='<tr'+(n===0?' class="z"':'')+'><td>'+d.n+'</td><td>'+n.toLocaleString("ja-JP")+(d.t==="b"?"枚":"個")+'</td><td>'+yen(s)+'</td></tr>';
+    });
+    document.getElementById("sumbody").innerHTML=h;
+    document.getElementById("total").textContent=yen(t);
+  }
+  var all=document.getElementById("all"), timer=null;
+  all.addEventListener("click",function(){
+    if(all.classList.contains("ask")){
+      clearTimeout(timer); all.classList.remove("ask"); all.textContent="すべてクリア";
+      D.forEach(function(d){counts[d.v]=0}); render(); save();
+    }else{
+      all.classList.add("ask"); all.textContent="もう一度押すと、すべて0に戻ります";
+      timer=setTimeout(function(){all.classList.remove("ask"); all.textContent="すべてクリア"},3500);
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
